@@ -1,4 +1,5 @@
 // src/main/whatsapp/flows/conversation.flow.js
+import { respuestasConFoto } from '../fotos.js';
 import { MSG, formatPrice } from './messages.js';
 import { isReset, isHandoff } from './keywords.js';
 import { catalogTerms } from './terms.js';
@@ -249,7 +250,7 @@ export function createEngine({ NegocioRepo, SesionesRepo, LeadsRepo, FlujoRepo, 
         session.catalog.selectedItemId = selectedItem.id;
         session.catalog.selectedItemName = selectedItem.nombre;
         SesionesRepo.save(session);
-        return [MSG.itemDetail(selectedItem, terms) + MSG.itemOptions(negocio, terms)];
+        return respuestasConFoto(selectedItem, MSG.itemDetail(selectedItem, terms) + MSG.itemOptions(negocio, terms));
       }
 
       if (session.catalog.dynamicState === 'CATALOG_DETAIL') {

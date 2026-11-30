@@ -6,6 +6,7 @@
 //     'message' { userId, text, pushName }   un cliente escribió
 //     'echo'    { userId, text }             el asesor escribió a mano en ese chat
 //   channel.sendText(userId, text) -> Promise<boolean>
+//   channel.sendImage(userId, nombreDeFoto, pie) -> Promise<boolean>   (opcional; sin él, el pie sale como texto)
 //
 // historial: { add(userId, origen, texto) } y onActivity(userId) avisan a quien muestre las conversaciones.
 
@@ -40,7 +41,13 @@ export function attachBot({ channel, engine, SesionesRepo, historial, onActivity
     }
     for (const reply of engine.handleIncomingMessage({ userId, text, pushName })) {
       if (!limiter(userId)) { log.error(`[bot] demasiadas respuestas seguidas a ${userId}: se omite el resto`); break; }
-      if (await channel.sendText(userId, reply)) record(userId, 'bot', reply);
+      // Una respuesta es un texto o { text, image }: con foto se envía la imagen con el texto como pie; si no se puede, solo el texto
+      const conFoto = typeof reply === 'object' && reply !== null && reply.image;
+      const texto = typeof reply === 'string' ? reply : reply.text;
+      let enviado = false;
+      if (conFoto && channel.sendImage) enviado = await channel.sendImage(userId, reply.image, texto);
+      if (!enviado) enviado = await channel.sendText(userId, texto);
+      if (enviado) record(userId, 'bot', conFoto ? `📷 ${texto}` : texto);
     }
   }));
 

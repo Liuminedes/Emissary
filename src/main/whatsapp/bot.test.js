@@ -124,3 +124,34 @@ test('el tope por chat omite el resto de las respuestas de una ráfaga', async (
   await tick(); await tick();
   assert.deepEqual(channel.sent.map((s) => s.text), ['a', 'b']);
 });
+
+test('una respuesta con foto sale como imagen con el texto de pie y queda en el historial', async () => {
+  const channel = new FakeChannel();
+  const imagenes = [];
+  channel.sendImage = async (to, foto, pie) => { imagenes.push({ to, foto, pie }); return true; };
+  const rows = [];
+  attachBot({
+    channel, engine: { handleIncomingMessage: () => [{ text: 'Detalle del Picanto', image: 'f.jpg' }, 'texto aparte'] },
+    SesionesRepo: { get: (userId) => ({ userId }), save() {} },
+    historial: { add: (...r) => rows.push(r) }, log: { error() {} },
+  });
+  channel.customer('u1', 'hola');
+  await tick(); await tick();
+  assert.deepEqual(imagenes, [{ to: 'u1', foto: 'f.jpg', pie: 'Detalle del Picanto' }]);
+  assert.deepEqual(channel.sent.map((s) => s.text), ['texto aparte']);
+  assert.deepEqual(rows.slice(1), [['u1', 'bot', '📷 Detalle del Picanto'], ['u1', 'bot', 'texto aparte']]);
+});
+
+test('si la foto no se puede enviar (o el canal no envía fotos), el texto sale igual', async () => {
+  for (const sendImage of [async () => false, undefined]) {
+    const channel = new FakeChannel();
+    if (sendImage) channel.sendImage = sendImage;
+    attachBot({
+      channel, engine: { handleIncomingMessage: () => [{ text: 'Detalle', image: 'f.jpg' }] },
+      SesionesRepo: { get: (userId) => ({ userId }), save() {} }, log: { error() {} },
+    });
+    channel.customer('u1', 'hola');
+    await tick(); await tick();
+    assert.deepEqual(channel.sent.map((s) => s.text), ['Detalle']);
+  }
+});

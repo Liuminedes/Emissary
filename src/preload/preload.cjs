@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('emissary', {
   listCatalogo: () => ipcRenderer.invoke('catalogo:list'),
   upsertCatalogoItem: (item) => ipcRenderer.invoke('catalogo:upsert', item),
   deleteCatalogoItem: (id) => ipcRenderer.invoke('catalogo:delete', id),
+  pickFotoProducto: () => ipcRenderer.invoke('catalogo:pickFoto'),
   scrapeCatalogo: () => ipcRenderer.invoke('catalogo:scrape'),
   listSegmentos: () => ipcRenderer.invoke('segmentos:list'),
   saveSegmento: (s) => ipcRenderer.invoke('segmentos:save', s),

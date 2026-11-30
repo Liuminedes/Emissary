@@ -12,6 +12,8 @@ import { attachBot } from './whatsapp/bot.js';
 import { createInbox } from './whatsapp/inbox.js';
 import { HistorialRepo } from './db/repositories/historial.repo.js';
 import { BajasRepo } from './db/repositories/difusiones.repo.js';
+import { CatalogoRepo } from './db/repositories/catalogo.repo.js';
+import { limpiarFotosSinUso } from './util/fotos.js';
 import { engine } from './whatsapp/flows/engine.js';
 import { createAuth } from './auth/auth.js';
 import { UsuariosRepo } from './db/repositories/usuarios.repo.js';
@@ -67,6 +69,10 @@ if (!gotLock) {
     });
 
     // Motor de flujos <-> canal (mensajes del cliente y eco del asesor)
+    try {
+      const sobran = limpiarFotosSinUso(CatalogoRepo.imagenesEnUso());
+      if (sobran) logger.info(`Se borraron ${sobran} fotos de producto sin uso`);
+    } catch (err) { logger.error('No se pudieron limpiar las fotos sin uso:', err.message); }
     attachBot({ channel, engine, SesionesRepo, historial: HistorialRepo, onActivity, onOptOut: (userId) => BajasRepo.add(userId) });
 
     const negocio = NegocioRepo.get();

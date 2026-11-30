@@ -6,6 +6,8 @@ import { replyDelayMs, reconnectDelayMs, MAX_RECONNECTS } from './pacing.js';
 import { resolveWaVersion, versionText } from './waVersion.js';
 import { formatLogArgs } from '../util/formatLog.js';
 import { filasDeContactos, filaDePar } from './contactos.js';
+import { readFileSync } from 'fs';
+import { rutaFoto } from '../util/fotos.js';
 import { ContactosRepo } from '../db/repositories/contactos.repo.js';
 import { AUTH_DIR } from '../util/paths.js';
 import { NegocioRepo } from '../db/repositories/negocio.repo.js';
@@ -275,9 +277,19 @@ async function handleIncomingUpsert(msg) {
 }
 
 // Canal Baileys según el contrato de bot.js (el de Cloud API implementará lo mismo)
-export const channel = { events: waEvents, sendText: (to, text) => sendText(to, text) };
+export const channel = { events: waEvents, sendText: (to, text) => sendText(to, text), sendImage: (to, foto, pie) => sendImage(to, foto, pie) };
 
-export async function sendText(to, text) {
+export const sendText = (to, text) => enviar(to, { text }, text);
+
+// Foto de producto con su texto como pie. Si la foto ya no está en el disco devuelve false y el bot manda solo el texto.
+export async function sendImage(to, foto, pie = '') {
+  const ruta = rutaFoto(foto);
+  if (!ruta || !existsSync(ruta)) return false;
+  return enviar(to, { image: readFileSync(ruta), caption: pie }, pie);
+}
+
+// `text` es el texto que se compara con el eco del propio mensaje para no confundirlo con uno escrito por el asesor
+async function enviar(to, contenido, text) {
   if (currentStatus.status !== 'connected' || !sock) return false;
   try {
     let jid = to.includes('@') ? to : `${to}@s.whatsapp.net`;
@@ -296,7 +308,7 @@ export async function sendText(to, text) {
       await sock.sendPresenceUpdate('paused', jid);
     } catch { /* si falla la presencia, el mensaje igual se envía */ }
 
-    await sock.sendMessage(jid, { text });
+    await sock.sendMessage(jid, contenido);
     return true;
   } catch (err) {
     waEvents.emit('log', `Error enviando mensaje: ${err.message}`);

@@ -27,7 +27,8 @@ CREATE TABLE IF NOT EXISTS catalogo_items (
   descripcion   TEXT DEFAULT '',
   specs_json    TEXT DEFAULT '{}',
   sort_order    INTEGER DEFAULT 0,
-  active        INTEGER DEFAULT 1
+  active        INTEGER DEFAULT 1,
+  imagen        TEXT DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS catalogo_variantes (

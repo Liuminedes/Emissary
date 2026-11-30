@@ -139,3 +139,20 @@ test('el detalle muestra la acción adicional y el año solo cuando una versión
   assert.match(texto, /▸ Desire \(2027\)/);
   assert.match(texto, /▸ X-Line\n/, 'sin repetición no lleva año');
 });
+
+test('un producto con foto responde con la foto y el detalle como pie', () => {
+  const FOTO = 'b'.repeat(32) + '.jpg';
+  const conFoto = COMIDA.map((it) => (it.id === 1 ? { ...it, imagen: FOTO } : it));
+  const b = bot('Restaurante', FLUJO_PEDIDOS, conFoto);
+  b.say('hola'); b.say('1'); b.say('1');
+  const [respuesta] = b.say('1'); // detalle de "Smash Doble"
+  assert.equal(respuesta.image, FOTO);
+  assert.match(respuesta.text, /Smash Doble/);
+  assert.match(respuesta.text, /Pedir este producto/);
+});
+
+test('un producto sin foto sigue respondiendo solo con texto', () => {
+  const b = bot('Restaurante', FLUJO_PEDIDOS, COMIDA);
+  b.say('hola'); b.say('1'); b.say('1');
+  assert.equal(typeof b.say('1')[0], 'string');
+});

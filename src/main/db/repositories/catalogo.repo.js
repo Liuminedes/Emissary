@@ -64,14 +64,14 @@ export const CatalogoRepo = {
         UPDATE catalogo_items SET
           categoria = @categoria, nombre = @nombre, emoji = @emoji,
           descripcion = @descripcion, specs_json = @specs_json,
-          sort_order = @sort_order, active = @active
+          sort_order = @sort_order, active = @active, imagen = COALESCE(@imagen, imagen)
         WHERE id = @id
-      `).run({ ...item, specs_json, id: itemId });
+      `).run({ ...item, specs_json, id: itemId, imagen: item.imagen ?? null }); // sin dato de foto (importaciones) se conserva la que había
     } else {
       const info = db.prepare(`
-        INSERT INTO catalogo_items (categoria, nombre, emoji, descripcion, specs_json, sort_order, active)
-        VALUES (@categoria, @nombre, @emoji, @descripcion, @specs_json, @sort_order, 1)
-      `).run({ ...item, specs_json, sort_order: item.sort_order || 0 });
+        INSERT INTO catalogo_items (categoria, nombre, emoji, descripcion, specs_json, sort_order, active, imagen)
+        VALUES (@categoria, @nombre, @emoji, @descripcion, @specs_json, @sort_order, 1, @imagen)
+      `).run({ ...item, specs_json, sort_order: item.sort_order || 0, imagen: item.imagen || '' });
       itemId = info.lastInsertRowid;
     }
 
@@ -112,6 +112,11 @@ export const CatalogoRepo = {
 
   clearAll() {
     getDb().prepare('DELETE FROM catalogo_items').run(); // las variantes caen en cascada
+  },
+
+  // Fotos que algún producto usa (también los ocultos), para borrar las demás
+  imagenesEnUso() {
+    return getDb().prepare("SELECT imagen FROM catalogo_items WHERE imagen <> ''").all().map((r) => r.imagen);
   },
 
   deleteItem(id) {

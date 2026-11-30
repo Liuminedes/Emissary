@@ -18,6 +18,8 @@ import { AuthError } from '../auth/auth.js';
 import { getDb } from '../db/db.js';
 import { SegmentosRepo, BajasRepo, DifusionesRepo } from '../db/repositories/difusiones.repo.js';
 import { ContactosRepo } from '../db/repositories/contactos.repo.js';
+import { guardarFoto, borrarFoto, miniatura, rutaFoto } from '../util/fotos.js';
+import { esNombreFoto } from '../whatsapp/fotos.js';
 import { telefonoValido } from '../whatsapp/contactos.js';
 import { applySegmento, toVcf, toCsvContactos, enPartes, revisarTopes, TOPES_MASIVOS, MAX_POR_LISTA } from '../db/segmentos.js';
 import { readXlsxRows } from '../db/xlsxRead.js';
@@ -106,9 +108,33 @@ export function registerIpcHandlers({ inbox, auth, logger }) {
   });
 
   // Catálogo
-  secure('catalogo:list', () => CatalogoRepo.listAll());
-  secure('catalogo:upsert', (_e, item) => CatalogoRepo.upsertItem(item));
-  secure('catalogo:delete', (_e, id) => CatalogoRepo.deleteItem(id));
+  secure('catalogo:list', () => CatalogoRepo.listAll().map((it) => ({ ...it, imagen_miniatura: it.imagen ? miniatura(it.imagen) : '' })));
+  secure('catalogo:upsert', (_e, item) => {
+    // La foto solo puede ser una que Emissary guardó antes (nunca una ruta que venga de la pantalla)
+    const imagen = esNombreFoto(item?.imagen) && rutaFoto(item.imagen) ? item.imagen : '';
+    const previa = item?.id ? CatalogoRepo.getById(item.id)?.imagen : '';
+    const guardado = CatalogoRepo.upsertItem({ ...item, imagen });
+    if (previa && previa !== imagen) borrarFoto(previa);
+    return { ...guardado, imagen_miniatura: guardado.imagen ? miniatura(guardado.imagen) : '' };
+  });
+  secure('catalogo:delete', (_e, id) => {
+    const previa = CatalogoRepo.getById(id)?.imagen;
+    CatalogoRepo.deleteItem(id);
+    if (previa) borrarFoto(previa);
+  });
+  // Elegir la foto de un producto: se reduce y se guarda; queda asociada al producto cuando se guarda el producto
+  secure('catalogo:pickFoto', async (e) => {
+    try {
+      const { canceled, filePaths } = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
+        title: 'Foto del producto', properties: ['openFile'], filters: [{ name: 'Imágenes (JPG, PNG)', extensions: ['jpg', 'jpeg', 'png'] }],
+      });
+      if (canceled || !filePaths[0]) return { ok: false, canceled: true };
+      const imagen = guardarFoto(filePaths[0]);
+      return { ok: true, imagen, miniatura: miniatura(imagen) };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
   // Importar desde Excel en dos pasos: primero se elige el archivo y se muestra qué cambiaría; el plan queda aquí (no en la interfaz) hasta confirmar
   let importPendiente = null;
   secure('catalogo:importPreview', async (e) => {

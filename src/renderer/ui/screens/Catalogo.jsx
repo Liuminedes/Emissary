@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Search, Edit2, Trash2, Tag, Loader2, X, Car, Package, PlusCircle, FileSpreadsheet } from 'lucide-react';
+import { Plus, Search, Edit2, Trash2, Tag, Loader2, X, Car, Package, PlusCircle, FileSpreadsheet, ImagePlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { catalogTerms } from '../../../main/whatsapp/flows/terms.js';
 import { useConfirm } from '../components/ConfirmDialog';
@@ -73,6 +73,8 @@ export function Catalogo() {
       nombre: '', 
       categoria: 'SUV', 
       emoji: terms.emoji,
+      imagen: '',
+      imagen_miniatura: '',
       descripcion: '',
       specs: {},
       variantes: [{ version: 'Base', precio: 0, bono: 0 }] 
@@ -90,6 +92,14 @@ export function Catalogo() {
     } catch (err) {
       toast.error('Error al guardar el ítem');
     }
+  };
+
+  // La foto se reduce y se guarda al elegirla; queda asociada al producto cuando se guarda el producto
+  const elegirFoto = async () => {
+    const res = await window.emissary.pickFotoProducto();
+    if (res?.canceled) return;
+    if (!res?.ok) return toast.error(res?.error || 'No se pudo cargar la foto');
+    setEditingItem((it) => ({ ...it, imagen: res.imagen, imagen_miniatura: res.miniatura }));
   };
 
   const handleVariantChange = (index, field, value) => {
@@ -189,6 +199,7 @@ export function Catalogo() {
               animate={{ opacity: 1, y: 0 }}
               className="group bg-card border border-border/60 rounded-3xl shadow-glass overflow-hidden hover:border-primary/30 transition-all hover:shadow-float flex flex-col"
             >
+              {item.imagen_miniatura && <img src={item.imagen_miniatura} alt={`Foto de ${item.nombre}`} className="w-full h-40 object-cover" />}
               <div className="p-6 pb-4 border-b border-border/30 flex justify-between items-start bg-gradient-to-br from-background to-muted/20">
                 <div>
                   <div className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold border mb-3 ${getCategoryColor(item.categoria)}`}>
@@ -276,6 +287,18 @@ export function Catalogo() {
                   {/* Detalles Básicos */}
                   <section>
                     <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-4">Información General</h3>
+                    <div className="mb-4 flex items-center gap-4">
+                      {editingItem?.imagen_miniatura
+                        ? <img src={editingItem.imagen_miniatura} alt="Foto del producto" className="w-24 h-24 rounded-2xl object-cover border border-border" />
+                        : <div className="w-24 h-24 rounded-2xl border border-dashed border-border flex items-center justify-center text-muted-foreground"><ImagePlus className="w-7 h-7" aria-hidden="true" /></div>}
+                      <div className="space-y-1.5">
+                        <div className="flex gap-2">
+                          <button type="button" onClick={elegirFoto} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-muted transition-colors">{editingItem?.imagen ? 'Cambiar foto' : 'Agregar foto'}</button>
+                          {editingItem?.imagen && <button type="button" onClick={() => setEditingItem({ ...editingItem, imagen: '', imagen_miniatura: '' })} className="px-3 py-2 rounded-xl text-sm text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors">Quitar</button>}
+                        </div>
+                        <p className="text-xs text-muted-foreground max-w-sm">El bot la envía con el detalle cuando un cliente elige este producto. JPG o PNG; se reduce sola para que pese poco.</p>
+                      </div>
+                    </div>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <div className="space-y-2 md:col-span-2">
                         <label className="text-sm font-medium">{ui.nombre}</label>

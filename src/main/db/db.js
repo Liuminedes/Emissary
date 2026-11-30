@@ -29,6 +29,10 @@ export function getDb() {
   try {
     db.exec("ALTER TABLE leads ADD COLUMN calificacion TEXT DEFAULT '❄️ Frío'");
   } catch (err) {}
+  // Foto del producto (nombre del archivo en la carpeta de datos)
+  try {
+    db.exec("ALTER TABLE catalogo_items ADD COLUMN imagen TEXT DEFAULT ''");
+  } catch (err) {}
   // Los envíos masivos con WhatsApp no oficial arriesgan el baneo del número: apagados hasta que un administrador los active
   try {
     db.exec('ALTER TABLE negocio ADD COLUMN masivos_habilitados INTEGER DEFAULT 0');
